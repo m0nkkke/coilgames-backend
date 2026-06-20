@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chunk Editor — Разметка правил</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    :root {
+      --bg:        #0f1117;
+      --surface:   #1a1d27;
+      --border:    #2a2d3e;
+      --accent:    #6c8fff;
+      --accent2:   #ff6c8f;
+      --text:      #e2e4f0;
+      --muted:     #6b6f8a;
+      --success:   #4ade80;
+      --warning:   #fbbf24;
+      --danger:    #f87171;
+      --radius:    8px;
+      --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+    }
+
+    /* ── Sidebar ─────────────────────────────────────────── */
+    .sidebar {
+      width: 320px;
+      min-width: 320px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      position: sticky;
+      top: 0;
+      overflow: hidden;
+    }
+
+    .sidebar-header {
+      padding: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sidebar-header h1 {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    .sidebar-header p {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .file-list {
+      overflow-y: auto;
+      flex: 1;
+      padding: 8px;
+    }
+
+    .file-item {
+      padding: 10px 12px;
+      border-radius: var(--radius);
+      cursor: pointer;
+      margin-bottom: 4px;
+      transition: background .15s;
+      border: 1px solid transparent;
+    }
+
+    .file-item:hover { background: rgba(108,143,255,.08); }
+
+    .file-item.active {
+      background: rgba(108,143,255,.15);
+      border-color: var(--accent);
+    }
+
+    .file-item-title {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .file-item-meta {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 3px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+
+    .badge-indexed  { background: rgba(74,222,128,.15); color: var(--success); }
+    .badge-pending  { background: rgba(251,191,36,.15);  color: var(--warning); }
+    .badge-rules    { background: rgba(108,143,255,.15); color: var(--accent); }
+    .badge-manual   { background: rgba(255,108,143,.15); color: var(--accent2); }
+
+    /* ── Main ────────────────────────────────────────────── */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      height: 100vh;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      flex-shrink: 0;
+    }
+
+    .toolbar-title {
+      font-size: 14px;
+      font-weight: 600;
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toolbar-meta {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: var(--radius);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: opacity .15s, transform .1s;
+    }
+
+    .btn:hover { opacity: .85; }
+    .btn:active { transform: scale(.97); }
+
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-ghost   { background: rgba(255,255,255,.06); color: var(--text); }
+    .btn-danger  { background: rgba(248,113,113,.15); color: var(--danger); }
+    .btn-success { background: rgba(74,222,128,.15); color: var(--success); }
+    .btn-sm      { padding: 4px 10px; font-size: 11px; }
+
+    /* ── Chunk list ──────────────────────────────────────── */
+    .chunks-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 20px;
+    }
+
+    .chunk-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 10px;
+      transition: border-color .15s, box-shadow .15s;
+    }
+
+    .chunk-card:hover { border-color: rgba(108,143,255,.4); }
+    .chunk-card.drag-over { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(108,143,255,.2); }
+    .chunk-card.editing  { border-color: var(--accent); }
+
+    .chunk-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      cursor: grab;
+    }
+
+    .chunk-handle {
+      color: var(--muted);
+      font-size: 14px;
+      cursor: grab;
+      user-select: none;
+    }
+
+    .chunk-index {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      min-width: 24px;
+    }
+
+    .chunk-title-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      outline: none;
+    }
+
+    .chunk-title-input::placeholder { color: var(--muted); }
+
+    .chunk-words {
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--muted);
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(255,255,255,.04);
+    }
+    .chunk-words.ok      { color: var(--success); }
+    .chunk-words.short   { color: var(--warning); }
+    .chunk-words.long    { color: var(--danger); }
+
+    .chunk-emb {
+      font-size: 10px;
+      font-family: var(--font-mono);
+    }
+
+    .chunk-emb.ok  { color: var(--success); }
+    .chunk-emb.no  { color: var(--warning); }
+
+    .chunk-actions {
+      display: flex;
+      gap: 4px;
+      margin-left: auto;
+    }
+
+    .chunk-body {
+      padding: 12px 14px;
+    }
+
+    .chunk-content-view {
+      font-size: 13px;
+      line-height: 1.65;
+      white-space: pre-wrap;
+      color: var(--text);
+      max-height: 200px;
+      overflow-y: auto;
+      cursor: pointer;
+    }
+
+    .chunk-content-view:hover { color: #fff; }
+
+    textarea.chunk-content-edit {
+      width: 100%;
+      min-height: 160px;
+      background: rgba(0,0,0,.3);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.6;
+      padding: 10px;
+      resize: vertical;
+      outline: none;
+      transition: border-color .15s;
+    }
+
+    textarea.chunk-content-edit:focus { border-color: var(--accent); }
+
+    .chunk-edit-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+      align-items: center;
+    }
+
+    .split-hint {
+      font-size: 11px;
+      color: var(--muted);
+      flex: 1;
+    }
+
+    /* ── Rules panel ────────────────────────────────────────── */
+    .rules-toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 20px;
+      background: rgba(108,143,255,.06);
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      user-select: none;
+      flex-shrink: 0;
+      transition: background .15s;
+    }
+    .rules-toggle:hover { background: rgba(108,143,255,.12); }
+    .rules-toggle .arrow { transition: transform .2s; }
+    .rules-toggle .arrow.open { transform: rotate(90deg); }
+
+    .rules-panel {
+      background: rgba(108,143,255,.04);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 20px;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .rules-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .rules-section h4 {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    .rules-section ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .rules-section li {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+      padding-left: 14px;
+      position: relative;
+    }
+
+    .rules-section li::before {
+      content: attr(data-icon);
+      position: absolute;
+      left: 0;
+    }
+
+    .rules-section li strong { color: var(--text); }
+
+    /* ── Add chunk ───────────────────────────────────────── */
+    .add-chunk-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 10px;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all .15s;
+      margin-bottom: 10px;
+    }
+
+    .add-chunk-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(108,143,255,.05);
+    }
+
+    /* ── Empty / Loading states ──────────────────────────── */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      gap: 12px;
+      color: var(--muted);
+    }
+
+    .empty-state svg { opacity: .3; }
+    .empty-state p { font-size: 14px; }
+
+    .spinner {
+      width: 32px;
+      height: 32px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Toast ───────────────────────────────────────────── */
+    .toasts {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 1000;
+    }
+
+    .toast {
+      padding: 10px 16px;
+      border-radius: var(--radius);
+      font-size: 13px;
+      font-weight: 500;
+      animation: slideIn .2s ease;
+      max-width: 320px;
+    }
+
+    .toast-ok      { background: rgba(74,222,128,.2);  border: 1px solid var(--success); color: var(--success); }
+    .toast-err     { background: rgba(248,113,113,.2); border: 1px solid var(--danger);  color: var(--danger); }
+    .toast-info    { background: rgba(108,143,255,.2); border: 1px solid var(--accent);  color: var(--accent); }
+
+    @keyframes slideIn {
+      from { transform: translateX(20px); opacity: 0; }
+      to   { transform: translateX(0);    opacity: 1; }
+    }
+
+    /* ── Modal ───────────────────────────────────────────── */
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.6);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 500;
+    }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      width: 500px;
+      max-width: 95vw;
+    }
+
+    .modal h3 { font-size: 15px; margin-bottom: 12px; }
+
+    .modal textarea {
+      width: 100%;
+      min-height: 120px;
+      background: rgba(0,0,0,.3);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 10px;
+      resize: vertical;
+      outline: none;
+    }
+
+    .modal input[type=text] {
+      width: 100%;
+      background: rgba(0,0,0,.3);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-size: 13px;
+      padding: 8px 10px;
+      outline: none;
+      margin-bottom: 10px;
+    }
+
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+</head>
+<body x-data="chunkEditor()" x-init="init()">
+
+  <!-- ── Sidebar ──────────────────────────────────────────── -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h1>Chunk Editor</h1>
+      <p>Разметка правил игр</p>
+    </div>
+    <div class="file-list">
+      <template x-if="filesLoading">
+        <div style="display:flex;justify-content:center;padding:40px">
+          <div class="spinner"></div>
+        </div>
+      </template>
+      <template x-for="file in files" :key="file.file_id">
+        <div class="file-item" :class="{active: activeFile?.file_id === file.file_id}"
+             @click="selectFile(file)">
+          <div class="file-item-title" x-text="file.game_title"></div>
+          <div class="file-item-meta">
+            <span class="badge" :class="file.is_indexed ? 'badge-indexed' : 'badge-pending'"
+                  x-text="file.is_indexed ? '✓ indexed' : '○ pending'"></span>
+            <span class="badge" :class="file.file_type === 'rules' ? 'badge-rules' : 'badge-manual'"
+                  x-text="file.file_type"></span>
+            <span x-text="file.chunk_count + ' чанков'"></span>
+          </div>
+          <div class="file-item-meta" style="margin-top:2px">
+            <span x-text="file.filename" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px"></span>
+          </div>
+        </div>
+      </template>
+    </div>
+  </aside>
+
+  <!-- ── Main ─────────────────────────────────────────────── -->
+  <div class="main">
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+      <template x-if="activeFile">
+        <div class="toolbar-title" x-text="activeFile.game_title + ' — ' + activeFile.filename"></div>
+      </template>
+      <template x-if="!activeFile">
+        <div class="toolbar-title" style="color: var(--muted)">Выберите файл слева</div>
+      </template>
+
+      <template x-if="activeFile">
+        <span class="toolbar-meta" x-text="chunks.length + ' чанков'"></span>
+      </template>
+
+      <template x-if="activeFile && chunksLoading">
+        <div class="spinner" style="width:20px;height:20px;border-width:2px"></div>
+      </template>
+
+      <template x-if="activeFile">
+        <button class="btn btn-ghost" @click="loadChunks(activeFile.file_id)">
+          ↺ Обновить
+        </button>
+      </template>
+    </div>
+
+    <!-- Rules panel toggle -->
+    <div class="rules-toggle" @click="rulesOpen = !rulesOpen">
+      <span class="arrow" :class="{open: rulesOpen}">▶</span>
+      <span>Правила разметки чанков</span>
+      <span style="color:var(--muted);font-weight:400;margin-left:4px">— как правильно делить текст правил</span>
+    </div>
+    <div class="rules-panel" x-show="rulesOpen" x-transition>
+      <div class="rules-grid">
+        <div class="rules-section">
+          <h4>✓ Хороший чанк</h4>
+          <ul>
+            <li data-icon="◉"><strong>Одна законченная мысль</strong> — чанк понятен без соседей</li>
+            <li data-icon="◉"><strong>150–400 слов</strong> — оптимальный размер для поиска</li>
+            <li data-icon="◉"><strong>Заголовок точно описывает содержимое</strong> — "Ход игрока", "Конец игры"</li>
+            <li data-icon="◉"><strong>Один раздел правил</strong> = один чанк</li>
+            <li data-icon="◉">Большой раздел (&gt;400 слов) <strong>разбить на подразделы</strong></li>
+          </ul>
+        </div>
+        <div class="rules-section">
+          <h4>✕ Плохой чанк</h4>
+          <ul>
+            <li data-icon="○">Обрывается <strong>на середине правила</strong> или предложения</li>
+            <li data-icon="○"><strong>Два несвязанных правила</strong> в одном чанке</li>
+            <li data-icon="○">Слишком короткий — <strong>менее 3 предложений</strong> (объединить)</li>
+            <li data-icon="○">Заголовок не совпадает с содержимым</li>
+            <li data-icon="○">Содержит только <strong>заголовок без текста</strong></li>
+          </ul>
+        </div>
+        <div class="rules-section">
+          <h4>⚡ Границы чанков</h4>
+          <ul>
+            <li data-icon="→">Резать <strong>по заголовкам разделов</strong> — "Подготовка", "Ход игрока"</li>
+            <li data-icon="→">Резать <strong>по смысловым блокам</strong> — описание механики, исключения, примеры</li>
+            <li data-icon="→">Примеры и исключения лучше <strong>держать вместе с правилом</strong></li>
+            <li data-icon="→">Таблицы и списки — <strong>не разрывать</strong> посередине</li>
+          </ul>
+        </div>
+        <div class="rules-section">
+          <h4>🔍 Качество поиска</h4>
+          <ul>
+            <li data-icon="→">AI ищет по смыслу — <strong>заголовок влияет на поиск</strong></li>
+            <li data-icon="→">Чем точнее заголовок, тем лучше находится нужный раздел</li>
+            <li data-icon="→">После редактирования <strong>embedding пересчитывается автоматически</strong></li>
+            <li data-icon="→">Значок <span style="color:var(--success)">◉ emb</span> — вектор актуален, <span style="color:var(--warning)">○ emb</span> — нужен пересчёт</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chunks area -->
+    <div class="chunks-area">
+
+      <!-- Empty state -->
+      <template x-if="!activeFile">
+        <div class="empty-state" style="height:60vh">
+          <svg width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+            <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+          </svg>
+          <p>Выберите файл правил для разметки</p>
+        </div>
+      </template>
+
+      <!-- Chunk cards -->
+      <template x-if="activeFile && !chunksLoading">
+        <div>
+          <template x-for="(chunk, idx) in chunks" :key="chunk.id">
+            <div>
+              <!-- Add chunk button between -->
+              <button class="add-chunk-btn" @click="openAddModal(chunks[idx-1]?.id || null)"
+                      x-show="idx === 0" style="margin-bottom:6px">
+                + добавить чанк в начало
+              </button>
+
+              <div class="chunk-card" :class="{editing: editingId === chunk.id}"
+                   draggable="true"
+                   @dragstart="dragStart(idx)"
+                   @dragover.prevent="dragOver(idx)"
+                   @drop="drop(idx)"
+                   @dragleave="dragLeaveIdx = null">
+
+                <!-- Header -->
+                <div class="chunk-header">
+                  <span class="chunk-handle">⠿</span>
+                  <span class="chunk-index" x-text="'#' + (idx+1)"></span>
+                  <span class="chunk-words"
+                        :class="wordCountClass(chunk.content)"
+                        :title="wordCountTitle(chunk.content)"
+                        x-text="wordCount(chunk.content) + ' сл'"></span>
+                  <input class="chunk-title-input"
+                         placeholder="Заголовок раздела..."
+                         :value="chunk.chunk_title || ''"
+                         @change="patchTitle(chunk, $event.target.value)" />
+                  <span class="chunk-emb" :class="chunk.has_embedding ? 'ok' : 'no'"
+                        x-text="chunk.has_embedding ? '◉ emb' : '○ emb'"></span>
+                  <div class="chunk-actions">
+                    <button class="btn btn-ghost btn-sm" @click="startEdit(chunk)" title="Редактировать">✎</button>
+                    <button class="btn btn-ghost btn-sm" @click="splitChunk(chunk)" title="Разбить">⌿</button>
+                    <template x-if="idx < chunks.length - 1">
+                      <button class="btn btn-ghost btn-sm" @click="mergeWithNext(chunk, chunks[idx+1])" title="Объединить со следующим">⊞</button>
+                    </template>
+                    <button class="btn btn-danger btn-sm" @click="deleteChunk(chunk)" title="Удалить">✕</button>
+                  </div>
+                </div>
+
+                <!-- Body: view mode -->
+                <div class="chunk-body" x-show="editingId !== chunk.id">
+                  <div class="chunk-content-view" @click="startEdit(chunk)"
+                       x-text="chunk.content" title="Нажмите для редактирования"></div>
+                </div>
+
+                <!-- Body: edit mode -->
+                <div class="chunk-body" x-show="editingId === chunk.id">
+                  <textarea class="chunk-content-edit"
+                            x-model="editContent"
+                            @keydown.ctrl.enter="saveEdit(chunk)"
+                            @keydown.meta.enter="saveEdit(chunk)"></textarea>
+                  <div class="chunk-edit-actions">
+                    <span class="split-hint">Ctrl+Enter — сохранить</span>
+                    <button class="btn btn-ghost btn-sm" @click="cancelEdit()">Отмена</button>
+                    <button class="btn btn-primary btn-sm" @click="saveEdit(chunk)" :disabled="saving">
+                      <template x-if="saving"><span>Сохранение...</span></template>
+                      <template x-if="!saving"><span>Сохранить</span></template>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Add chunk button after each -->
+              <button class="add-chunk-btn" @click="openAddModal(chunk.id)">
+                + добавить чанк
+              </button>
+            </div>
+          </template>
+
+          <!-- Empty file -->
+          <template x-if="chunks.length === 0">
+            <div class="empty-state" style="height:40vh">
+              <p>Нет чанков. Запустите индексацию в админке или добавьте чанки вручную.</p>
+              <button class="btn btn-primary" @click="openAddModal(null)">+ Добавить первый чанк</button>
+            </div>
+          </template>
+        </div>
+      </template>
+    </div>
+  </div>
+
+  <!-- ── Modal: добавить чанк ───────────────────────────────── -->
+  <div class="modal-overlay" x-show="addModal.open" @click.self="addModal.open = false">
+    <div class="modal">
+      <h3>Добавить чанк</h3>
+      <input type="text" x-model="addModal.title" placeholder="Заголовок раздела (необязательно)" />
+      <textarea x-model="addModal.content" placeholder="Текст чанка..."></textarea>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" @click="addModal.open = false">Отмена</button>
+        <button class="btn btn-primary" @click="submitAdd()" :disabled="!addModal.content.trim()">Добавить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Modal: разбить чанк ────────────────────────────────── -->
+  <div class="modal-overlay" x-show="splitModal.open" @click.self="splitModal.open = false">
+    <div class="modal">
+      <h3>Разбить чанк</h3>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:10px">
+        Укажите позицию символа (0–<span x-text="splitModal.maxLen"></span>) где разбить текст.
+        Часть до позиции станет первым чанком, после — вторым.
+      </p>
+      <textarea readonly style="max-height:140px;overflow-y:auto;opacity:.7"
+                x-text="splitModal.preview"></textarea>
+      <div style="display:flex;align-items:center;gap:10px;margin-top:10px">
+        <label style="font-size:12px;color:var(--muted)">Позиция:</label>
+        <input type="range" :min="1" :max="splitModal.maxLen - 1"
+               x-model.number="splitModal.at"
+               style="flex:1;accent-color:var(--accent)">
+        <span style="font-size:12px;font-family:var(--font-mono)" x-text="splitModal.at"></span>
+      </div>
+      <div style="margin-top:8px;font-size:11px;color:var(--muted)">
+        ← «<span x-text="splitModal.content?.slice(0, splitModal.at)?.slice(-30)"></span>» | «<span x-text="splitModal.content?.slice(splitModal.at, splitModal.at+30)"></span>» →
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" @click="splitModal.open = false">Отмена</button>
+        <button class="btn btn-primary" @click="submitSplit()">Разбить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Toasts ─────────────────────────────────────────────── -->
+  <div class="toasts">
+    <template x-for="t in toasts" :key="t.id">
+      <div class="toast" :class="'toast-' + t.type" x-text="t.msg"></div>
+    </template>
+  </div>
+
+  <script>
+    function chunkEditor() {
+      return {
+        rulesOpen: false,
+        files: [],
+        filesLoading: false,
+        activeFile: null,
+        chunks: [],
+        chunksLoading: false,
+        editingId: null,
+        editContent: '',
+        saving: false,
+        toasts: [],
+        dragIdx: null,
+        addModal: { open: false, afterId: null, title: '', content: '' },
+        splitModal: { open: false, chunk: null, at: 0, maxLen: 0, content: '', preview: '' },
+
+        async init() {
+          await this.loadFiles();
+          // Авто-открытие файла если в URL есть ?file_id=123
+          const params = new URLSearchParams(window.location.search);
+          const fileId = params.get('file_id');
+          if (fileId) {
+            const file = this.files.find(f => f.file_id === parseInt(fileId));
+            if (file) await this.selectFile(file);
+          }
+        },
+
+        async loadFiles() {
+          this.filesLoading = true;
+          try {
+            const r = await fetch('/api/files');
+            this.files = await r.json();
+          } catch(e) { this.toast('Ошибка загрузки файлов', 'err'); }
+          this.filesLoading = false;
+        },
+
+        async selectFile(file) {
+          this.activeFile = file;
+          this.editingId = null;
+          await this.loadChunks(file.file_id);
+        },
+
+        async loadChunks(fileId) {
+          this.chunksLoading = true;
+          try {
+            const r = await fetch(`/api/files/${fileId}/chunks`);
+            this.chunks = await r.json();
+          } catch(e) { this.toast('Ошибка загрузки чанков', 'err'); }
+          this.chunksLoading = false;
+        },
+
+        startEdit(chunk) {
+          this.editingId = chunk.id;
+          this.editContent = chunk.content;
+        },
+
+        cancelEdit() {
+          this.editingId = null;
+          this.editContent = '';
+        },
+
+        async saveEdit(chunk) {
+          if (this.saving) return;
+          this.saving = true;
+          try {
+            const r = await fetch(`/api/chunks/${chunk.id}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ chunk_title: chunk.chunk_title, content: this.editContent }),
+            });
+            if (!r.ok) throw new Error();
+            chunk.content = this.editContent;
+            this.editingId = null;
+            this.toast('Сохранено, embedding пересчитан', 'ok');
+            // Обновляем статус embedding
+            await this.loadChunks(this.activeFile.file_id);
+          } catch(e) { this.toast('Ошибка сохранения', 'err'); }
+          this.saving = false;
+        },
+
+        async patchTitle(chunk, newTitle) {
+          try {
+            await fetch(`/api/chunks/${chunk.id}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ chunk_title: newTitle || null, content: chunk.content }),
+            });
+            chunk.chunk_title = newTitle || null;
+            this.toast('Заголовок обновлён', 'ok');
+          } catch(e) { this.toast('Ошибка', 'err'); }
+        },
+
+        async deleteChunk(chunk) {
+          if (!confirm(`Удалить чанк "${chunk.chunk_title || '#' + chunk.chunk_index}"?`)) return;
+          try {
+            await fetch(`/api/chunks/${chunk.id}`, { method: 'DELETE' });
+            this.chunks = this.chunks.filter(c => c.id !== chunk.id);
+            this.toast('Чанк удалён', 'ok');
+          } catch(e) { this.toast('Ошибка удаления', 'err'); }
+        },
+
+        splitChunk(chunk) {
+          this.splitModal = {
+            open: true,
+            chunk,
+            at: Math.floor(chunk.content.length / 2),
+            maxLen: chunk.content.length,
+            content: chunk.content,
+            preview: chunk.content,
+          };
+        },
+
+        async submitSplit() {
+          const { chunk, at } = this.splitModal;
+          try {
+            const r = await fetch('/api/chunks/split', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ chunk_id: chunk.id, split_at: at }),
+            });
+            if (!r.ok) throw new Error((await r.json()).detail);
+            this.splitModal.open = false;
+            await this.loadChunks(this.activeFile.file_id);
+            this.toast('Чанк разбит, embeddings пересчитаны', 'ok');
+          } catch(e) { this.toast('Ошибка: ' + e.message, 'err'); }
+        },
+
+        async mergeWithNext(chunk, nextChunk) {
+          if (!confirm(`Объединить чанк ${chunk.chunk_index + 1} со следующим?`)) return;
+          try {
+            await fetch('/api/chunks/merge', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ chunk_id_first: chunk.id, chunk_id_second: nextChunk.id }),
+            });
+            await this.loadChunks(this.activeFile.file_id);
+            this.toast('Чанки объединены, embedding пересчитан', 'ok');
+          } catch(e) { this.toast('Ошибка объединения', 'err'); }
+        },
+
+        openAddModal(afterId) {
+          this.addModal = { open: true, afterId, title: '', content: '' };
+        },
+
+        async submitAdd() {
+          if (!this.addModal.content.trim()) return;
+          try {
+            await fetch(`/api/files/${this.activeFile.file_id}/chunks`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                chunk_title: this.addModal.title || null,
+                content: this.addModal.content,
+                after_chunk_id: this.addModal.afterId,
+              }),
+            });
+            this.addModal.open = false;
+            await this.loadChunks(this.activeFile.file_id);
+            this.toast('Чанк добавлен, embedding создан', 'ok');
+          } catch(e) { this.toast('Ошибка добавления', 'err'); }
+        },
+
+        // ── Drag and drop ──────────────────────────────────
+        dragStart(idx) { this.dragIdx = idx; },
+        dragOver(idx)  { this.dragOverIdx = idx; },
+
+        async drop(toIdx) {
+          if (this.dragIdx === null || this.dragIdx === toIdx) return;
+          const moved = this.chunks.splice(this.dragIdx, 1)[0];
+          this.chunks.splice(toIdx, 0, moved);
+          this.dragIdx = null;
+
+          try {
+            await fetch(`/api/files/${this.activeFile.file_id}/reorder`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ chunk_ids: this.chunks.map(c => c.id) }),
+            });
+            this.toast('Порядок сохранён', 'ok');
+          } catch(e) { this.toast('Ошибка сохранения порядка', 'err'); }
+        },
+
+        // ── Word count helpers ────────────────────────────
+        wordCount(text) {
+          if (!text) return 0;
+          return text.trim().split(/\s+/).filter(Boolean).length;
+        },
+        wordCountClass(text) {
+          const n = this.wordCount(text);
+          if (n < 30)  return 'short';   // слишком мало
+          if (n > 400) return 'long';    // слишком много
+          return 'ok';
+        },
+        wordCountTitle(text) {
+          const n = this.wordCount(text);
+          if (n < 30)  return `${n} слов — слишком мало, рассмотрите объединение`;
+          if (n > 400) return `${n} слов — слишком много, рассмотрите разбивку`;
+          return `${n} слов — оптимальный размер`;
+        },
+
+        // ── Toasts ────────────────────────────────────────
+        toast(msg, type = 'info') {
+          const id = Date.now();
+          this.toasts.push({ id, msg, type });
+          setTimeout(() => { this.toasts = this.toasts.filter(t => t.id !== id); }, 3500);
+        },
+      };
+    }
+  </script>
+</body>
+</html>

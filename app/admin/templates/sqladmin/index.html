@@ -1,0 +1,229 @@
+{% extends "sqladmin/layout.html" %}
+
+{% block content %}
+<div class="container-xl">
+  <div class="page-header d-print-none">
+    <div class="row align-items-center">
+      <div class="col">
+        <h2 class="page-title">
+          {% if role == "admin" %}Панель управления
+          {% elif role == "moderator" %}Модерация контента
+          {% elif role == "redactor" %}Управление каталогом
+          {% else %}Добро пожаловать{% endif %}
+        </h2>
+      </div>
+    </div>
+  </div>
+
+  {# ── ADMIN: заказы ── #}
+  {% if role == "admin" %}
+  <div class="row g-3 mb-4">
+    <div class="col-12"><h4 class="text-muted mb-0">Заказы</h4></div>
+
+    <div class="col-sm-6 col-lg-2">
+      <div class="card card-sm position-relative {% if stats.orders_by_status.get('pending', 0) > 0 %}border-warning{% endif %}">
+        <div class="card-body">
+          <div class="subheader mb-1">Ожидают</div>
+          <div class="h1 mb-0">{{ stats.orders_by_status.get("pending", 0) }}</div>
+        </div>
+        <a href="{{ url_for('admin:list', identity='order') }}" class="stretched-link"></a>
+      </div>
+    </div>
+
+    <div class="col-sm-6 col-lg-2">
+      <div class="card card-sm position-relative {% if stats.orders_by_status.get('confirmed', 0) > 0 %}border-blue{% endif %}">
+        <div class="card-body">
+          <div class="subheader mb-1">Подтверждены</div>
+          <div class="h1 mb-0">{{ stats.orders_by_status.get("confirmed", 0) }}</div>
+        </div>
+        <a href="{{ url_for('admin:list', identity='order') }}" class="stretched-link"></a>
+      </div>
+    </div>
+
+    <div class="col-sm-6 col-lg-2">
+      <div class="card card-sm position-relative {% if stats.orders_by_status.get('ready', 0) > 0 %}border-success{% endif %}">
+        <div class="card-body">
+          <div class="subheader mb-1">К выдаче</div>
+          <div class="h1 mb-0">{{ stats.orders_by_status.get("ready", 0) }}</div>
+        </div>
+        <a href="{{ url_for('admin:list', identity='order') }}" class="stretched-link"></a>
+      </div>
+    </div>
+
+    <div class="col-sm-6 col-lg-2">
+      <div class="card card-sm position-relative">
+        <div class="card-body">
+          <div class="subheader mb-1">Выданы</div>
+          <div class="h1 mb-0">{{ stats.orders_by_status.get("completed", 0) }}</div>
+        </div>
+        <a href="{{ url_for('admin:list', identity='order') }}" class="stretched-link"></a>
+      </div>
+    </div>
+
+    <div class="col-sm-6 col-lg-2">
+      <div class="card card-sm position-relative">
+        <div class="card-body">
+          <div class="subheader mb-1">Отменены</div>
+          <div class="h1 mb-0">{{ stats.orders_by_status.get("cancelled", 0) }}</div>
+        </div>
+        <a href="{{ url_for('admin:list', identity='order') }}" class="stretched-link"></a>
+      </div>
+    </div>
+
+    <div class="col-sm-6 col-lg-2">
+      <div class="card card-sm position-relative">
+        <div class="card-body">
+          <div class="subheader mb-1">Всего</div>
+          <div class="h1 mb-0">{{ stats.total_orders }}</div>
+        </div>
+        <a href="{{ url_for('admin:list', identity='order') }}" class="stretched-link"></a>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {# ── ADMIN + MODERATOR: модерация ── #}
+  {% if role in ("admin", "moderator") %}
+  <div class="row g-3 mb-4">
+    <div class="col-12"><h4 class="text-muted mb-0">Требует внимания</h4></div>
+
+    <div class="col-sm-6 col-lg-3">
+      <div class="card card-sm position-relative {% if stats.reviews_pending > 0 %}border-warning{% endif %}">
+        <div class="card-body">
+          <div class="subheader mb-1">Отзывов на модерации</div>
+          <div class="h1 mb-0">{{ stats.reviews_pending }}</div>
+        </div>
+        <a href="{{ url_for('admin:list', identity='game-review') }}" class="stretched-link"></a>
+      </div>
+    </div>
+
+    <div class="col-sm-6 col-lg-3">
+      <div class="card card-sm position-relative {% if stats.questions_pending > 0 %}border-warning{% endif %}">
+        <div class="card-body">
+          <div class="subheader mb-1">Вопросов на модерации</div>
+          <div class="h1 mb-0">{{ stats.questions_pending }}</div>
+        </div>
+        <a href="{{ url_for('admin:list', identity='gamequestion') }}" class="stretched-link"></a>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {# ── ADMIN + REDACTOR: каталог ── #}
+  {% if role in ("admin", "redactor") %}
+  <div class="row g-3 mb-4">
+    <div class="col-12"><h4 class="text-muted mb-0">Каталог игр</h4></div>
+
+    <div class="col-sm-6 col-lg-3">
+      <div class="card card-sm position-relative">
+        <div class="card-body">
+          <div class="subheader mb-1">Всего игр</div>
+          <div class="h1 mb-0">{{ stats.total_games }}</div>
+        </div>
+        <a href="{{ url_for('admin:list', identity='game') }}" class="stretched-link"></a>
+      </div>
+    </div>
+
+    <div class="col-sm-6 col-lg-3">
+      <div class="card card-sm position-relative">
+        <div class="card-body">
+          <div class="subheader mb-1">Доступно</div>
+          <div class="h1 mb-0">{{ stats.available_games }}</div>
+        </div>
+        <a href="{{ url_for('admin:list', identity='game') }}" class="stretched-link"></a>
+      </div>
+    </div>
+
+    <div class="col-sm-6 col-lg-3">
+      <div class="card card-sm position-relative">
+        <div class="card-body">
+          <div class="subheader mb-1">На распродаже</div>
+          <div class="h1 mb-0">{{ stats.on_sale_games }}</div>
+        </div>
+        <a href="{{ url_for('admin:list', identity='game') }}" class="stretched-link"></a>
+      </div>
+    </div>
+
+    <div class="col-sm-6 col-lg-3">
+      <div class="card card-sm position-relative {% if stats.out_of_stock_positions > 0 %}border-danger{% endif %}">
+        <div class="card-body">
+          <div class="subheader mb-1">Нет на складе</div>
+          <div class="h1 mb-0">{{ stats.out_of_stock_positions }}</div>
+        </div>
+        <a href="{{ url_for('admin:list', identity='gamestock') }}" class="stretched-link"></a>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-12"><h4 class="text-muted mb-0">Контент</h4></div>
+
+    <div class="col-sm-6 col-lg-3">
+      <div class="card card-sm position-relative {% if stats.files_not_indexed > 0 %}border-warning{% endif %}">
+        <div class="card-body">
+          <div class="subheader mb-1">Файлов не проиндексировано</div>
+          <div class="h1 mb-0">{{ stats.files_not_indexed }}</div>
+        </div>
+        <a href="{{ url_for('admin:list', identity='game-file') }}" class="stretched-link"></a>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {# ── ADMIN: пользователи ── #}
+  {% if role == "admin" %}
+  <div class="row g-3 mb-4">
+    <div class="col-12"><h4 class="text-muted mb-0">Пользователи</h4></div>
+
+    <div class="col-sm-6 col-lg-3">
+      <div class="card card-sm position-relative">
+        <div class="card-body">
+          <div class="subheader mb-1">Всего</div>
+          <div class="h1 mb-0">{{ stats.total_users }}</div>
+        </div>
+        <a href="{{ url_for('admin:list', identity='user') }}" class="stretched-link"></a>
+      </div>
+    </div>
+
+    <div class="col-sm-6 col-lg-3">
+      <div class="card card-sm position-relative">
+        <div class="card-body">
+          <div class="subheader mb-1">Активных</div>
+          <div class="h1 mb-0">{{ stats.active_users }}</div>
+        </div>
+        <a href="{{ url_for('admin:list', identity='user') }}" class="stretched-link"></a>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {# ── Быстрые действия ── #}
+  <div class="row g-2 mt-2">
+    <div class="col-12"><h5 class="text-muted mb-1">Быстрые действия</h5></div>
+    {% if role in ("admin", "redactor") %}
+    <div class="col-auto">
+      <a href="{{ url_for('admin:create', identity='game') }}" class="btn btn-outline-primary btn-sm">+ Игра</a>
+    </div>
+    <div class="col-auto">
+      <a href="{{ url_for('admin:create', identity='game-file') }}" class="btn btn-outline-secondary btn-sm">+ Файл игры</a>
+    </div>
+    {% endif %}
+    {% if role == "admin" %}
+    <div class="col-auto">
+      <a href="{{ url_for('admin:list', identity='order') }}" class="btn btn-outline-secondary btn-sm">Все заказы</a>
+    </div>
+    <div class="col-auto">
+      <a href="{{ url_for('admin:list', identity='user') }}" class="btn btn-outline-secondary btn-sm">Пользователи</a>
+    </div>
+    {% endif %}
+    {% if role in ("admin", "moderator") %}
+    <div class="col-auto">
+      <a href="{{ url_for('admin:list', identity='game-review') }}" class="btn btn-outline-warning btn-sm">Отзывы</a>
+    </div>
+    <div class="col-auto">
+      <a href="{{ url_for('admin:list', identity='game-question') }}" class="btn btn-outline-warning btn-sm">Q&amp;A</a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

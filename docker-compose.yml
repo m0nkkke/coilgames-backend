@@ -1,0 +1,131 @@
+services:
+  app:
+    build:
+      dockerfile: ./Dockerfile
+      context: ./
+    environment:
+      APP_PREFIX__DB__URL: postgresql+asyncpg://user:password@pg:5432/cigshop
+      APP_PREFIX__DB__ECHO: 0
+      APP_PREFIX__S3__ENDPOINT: http://minio:9000
+      APP_PREFIX__S3__ACCESS_KEY: minioadmin
+      APP_PREFIX__S3__SECRET_KEY: minioadmin
+      APP_PREFIX__S3__BUCKET_NAME: cigshop-files
+      # Embedding-сервис (запускается локально вне Docker)
+      APP_PREFIX__AI__EMBEDDING_SERVICE_URL: http://host.docker.internal:8001
+      # Chunk-editor (для ссылок из sqladmin)
+      CHUNK_EDITOR_URL: http://localhost:8002
+      # Proxy для Gemini API (раскомментировать если нужно)
+      # APP_PREFIX__AI__PROXY: http://user:password@host:port
+      APP_PREFIX__REDIS__HOST: redis
+      APP_PREFIX__REDIS__PORT: 6379
+    ports:
+      - "8000:8000"
+    depends_on:
+      pg:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./app
+          target: /app
+        - action: rebuild
+          path: ./poetry.lock
+
+  chunk-editor:
+    build:
+      context: ./chunk-editor
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: postgresql+asyncpg://user:password@pg:5432/cigshop
+      # Embedding-сервис запущен локально вне Docker
+      EMBEDDING_SERVICE_URL: http://host.docker.internal:8001
+      CHUNK_EDITOR_PORT: 8002
+    ports:
+      - "8002:8002"
+    depends_on:
+      pg:
+        condition: service_healthy
+
+  pg:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: cigshop
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      PGDATA: /var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d cigshop"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+
+  pgadmin:
+    image: dpage/pgadmin4
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@admin.org
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+    ports:
+      - "5050:80"
+    depends_on:
+      pg:
+        condition: service_healthy
+
+  minio:
+    image: minio/minio:latest
+    container_name: cigshop-minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    
+  redis:
+      image: redis:7-alpine
+      ports:
+        - "6379:6379"
+      volumes:
+        - redis_data:/data
+      command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+      healthcheck:
+        test: ["CMD", "redis-cli", "ping"]
+        interval: 5s
+        timeout: 3s
+        retries: 3
+
+  # ollama:
+  #   image: ollama/ollama
+  #   ports:
+  #     - "11434:11434"
+  #   volumes:
+  #     - ollama_data:/root/.ollama
+  #   deploy:
+  #     resources:
+  #       reservations:
+  #         devices:
+  #           - driver: nvidia
+  #             count: 1
+  #             capabilities: [gpu]
+
+volumes:
+  pgdata:
+  minio_data:
+  redis_data:
+  # ollama_data:
